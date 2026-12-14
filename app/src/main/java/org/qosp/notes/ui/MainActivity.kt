@@ -1,10 +1,10 @@
 package org.qosp.notes.ui
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.appcompat.widget.AppCompatTextView
 import androidx.core.os.bundleOf
@@ -95,8 +95,10 @@ class MainActivity : BaseActivity() {
         // Apply insets to the NavigationView to prevent it from overlapping with the status bar
         // This is to fix the insets after Android 15 enforcing edge-to-edge display
         ViewCompat.setOnApplyWindowInsetsListener(binding.navigationView) { view, insets ->
-            // Reduce padding but keep it below the status bar
-            view.setPadding(0, 0, 0, 0)
+            // The top inset is handled by the drawer header. The bottom inset must be applied here,
+            // otherwise the last menu entry sits under the 3-button navigation bar.
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(0, 0, 0, bars.bottom)
             insets
         }
 
@@ -104,6 +106,16 @@ class MainActivity : BaseActivity() {
 
         WidgetUpdateHelper.updateAllWidgets(this)
         if (intent != null) handleIntent(intent)
+
+        onBackPressedDispatcher.addCallback(this) {
+            if (binding.drawer.isDrawerOpen(GravityCompat.START)) {
+                binding.drawer.closeDrawer(GravityCompat.START)
+            } else if (navController.previousBackStackEntry != null) {
+                navController.popBackStack()
+            } else {
+                moveTaskToBack(true)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -115,17 +127,6 @@ class MainActivity : BaseActivity() {
         return navController.navigateUp(appBarConfiguration) || super.onSupportNavigateUp()
     }
 
-    @SuppressLint("MissingSuperCall")
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (binding.drawer.isDrawerOpen(GravityCompat.START)) {
-            binding.drawer.closeDrawer(GravityCompat.START)
-        } else if (navController.previousBackStackEntry != null) {
-            navController.popBackStack()
-        } else {
-            moveTaskToBack(true)
-        }
-    }
 
     /**
      * Copies shared media from a URI to the app's private storage.
